@@ -54,6 +54,11 @@ expertise:
     tools: [Python, Java]
 
 certifications:
+  - name: Databricks Certified Data Engineer Professional
+    issuer: Databricks
+    issued: "2026-11"
+    expires: "2028-11"
+    credentialUrl: https://credentials.databricks.com/b06ce90c-e4c5-4620-a51d-2cc556a2aa7c
   - name: Databricks Certified Data Engineer Associate
     issuer: Databricks
     issued: "2026-04"
