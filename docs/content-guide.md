@@ -1,122 +1,25 @@
 # Résumé content and maintenance guide
 
-A static résumé and project showcase built with Astro and TypeScript. Edit YAML to update career content, generate PDF and Word résumés, and add project pages. Production output runs on GitHub Pages without a server.
-
-The personal résumé contains a minimal set of career details from a saved LinkedIn profile. Projects and experience achievements can be added later. Fictional content is kept in `tests/fixtures/resume.yml` for verification. `sample: true` displays sample notices and disables search indexing when previewing example content.
+Start with the [README](../README.md) to install dependencies and run the site. This guide covers the résumé YAML, generated documents, and checks that matter when you change them.
 
 ## Contents
 
-- [Requirements](#requirements)
-- [Quick start](#quick-start)
-- [Commands](#commands)
-- [Files](#files)
 - [Editing content](#editing-content)
 - [Adding projects](#adding-projects)
 - [Résumé exports](#résumé-exports)
-- [TypeScript guide](#typescript-guide)
-- [Appearance](#appearance)
 - [Validation and verification](#validation-and-verification)
+- [Schema reference](#schema-reference)
+- [Appearance](#appearance)
 - [GitHub Pages deployment](#github-pages-deployment)
-- [Independent app repositories](#independent-app-repositories)
-- [Custom domains](#custom-domains)
 - [Troubleshooting](#troubleshooting)
-- [Maintenance](#maintenance)
-
-## Requirements
-
-- Node.js **24 LTS** and npm. `.nvmrc` records the supported major version.
-- Git to publish the source repository.
-- Playwright Chromium for PDF generation and browser checks.
-
-On Linux, install the browser's system dependencies with `npx playwright install --with-deps chromium`. On Windows and macOS, use `npx playwright install chromium`.
-
-## Quick start
-
-From the repository directory:
-
-```sh
-npm ci
-npx playwright install chromium
-npm run dev
-```
-
-Open the URL printed by Astro, normally `http://localhost:4321`. YAML and template edits refresh the development site. Downloadable files are produced by a complete build, not by the development server.
-
-To preview the complete site, including downloads:
-
-```sh
-npm run build
-npm run preview
-```
-
-If Astro cannot write its telemetry configuration in a restricted environment, disable telemetry for the terminal session:
-
-```powershell
-$env:ASTRO_TELEMETRY_DISABLED = '1'
-```
-
-For bash or zsh: `export ASTRO_TELEMETRY_DISABLED=1`.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the development server. |
-| `npm run check` | Check Astro and TypeScript, validate YAML and screenshot paths. |
-| `npm test` | Run functional CLI, browser, and generated-document checks after a complete build. |
-| `npm run build` | Validate, build HTML/assets, and generate all résumé profiles. |
-| `npm run build:site` | Generate the site only; downloads are not produced. |
-| `npm run export` | Generate all documents against an existing site build. |
-| `npm run export -- --profile=platform` | Generate a single profile against an existing site build. |
-| `npm run preview` | Serve the production build locally. |
-| `npm run test:e2e` | Check routes, accessibility, responsive layouts, and documents; requires a complete build. |
-| `npm run audit` | Run Lighthouse and check the compressed JavaScript budget; requires a complete build. |
-
-`npm run build` fails if a document export fails. Deploy only after it completes successfully. Exporting alone after a content edit does not update site HTML; use a complete build to keep everything synchronized.
-
-## Files
-
-```text
-src/
-  content/resume.yml       Résumé, work entries, labels, and export profiles
-  lib/content.ts          Validation, inferred types, and document model
-  components/             Pipeline diagram and conventional résumé
-  layouts/                Shared page wrapper and metadata
-  pages/                  Homepage, résumé, showcases, 404, sitemap, robots
-  styles/global.css       Screen, responsive, and print styles
-public/
-  favicon.svg
-  images/                 Project screenshots and illustrations
-scripts/                  Content checks, export generation, local audits
-tests/                    Functional integration and browser verification
-.github/workflows/        Validation and Pages deployment
-dist/                     Generated website and downloads; ignored by Git
-work/                     Screenshots and audit reports; ignored by Git
-```
-
-`dist`, `work`, `node_modules`, and `.astro` are generated directories. Do not edit or commit them.
 
 ## Editing content
 
-Edit `src/content/resume.yml`. Use spaces for indentation, quote dates and numeric-only display strings (for example `value: "18"`), and use YAML block scalars (`>-`) for long paragraphs. Do not include HTML in text fields. Content is rendered as text.
+Edit [`src/content/resume.yml`](../src/content/resume.yml) and run `npm run check` to catch invalid fields and missing screenshot files. The dev server reflects YAML and template changes at `/resume/`. Run `npm run build` after editing to bring the site and downloads up to date together. [Quick start and build commands](../README.md#quick-start)
 
-### Top-level fields
+Use spaces for indentation. Quote dates and numeric-only display strings, such as `year: "2026"`. Use `>-` for longer paragraphs. Text fields are rendered as text, so keep HTML out of them.
 
-| Field | Contents |
-| --- | --- |
-| `sample` | Required boolean; controls sample notices and indexing. |
-| `profile` | Required name, title, summary, email, document filename, and optional location, links, and document overrides. |
-| `sections` | Required ordered list of section IDs, labels, and optional visibility. |
-| `impact` | Optional legacy results: `id`, `value`, `label`, `context`. Accepted for compatibility; not displayed. Put relevant results in experience highlights. |
-| `experience` | Optional employers, nested roles, scope, and achievement bullets. |
-| `work` | Optional work/project entries, placement, links, and showcase details. |
-| `expertise` | Optional groups: `area` and nonempty `tools` list. |
-| `certifications` | Optional credentials: `name`, `issuer`, optional `issued`/`expires` dates and `credentialUrl`. |
-| `principles` | Optional entries: `title` and `description`. |
-| `education` | Optional entries: `institution`, `qualification`, `year`, and optional `highlights` list. |
-| `exports` | Required default profile ID and nonempty profile list. |
-
-Empty optional sections disappear. Optional collections default to empty lists.
+Keep the public résumé factual and use only contact details you want to publish. Use the [sample fixture](../tests/fixtures/resume.yml) for fictional examples. `sample: true` shows sample notices and prevents search indexing.
 
 ### Profile and links
 
@@ -133,11 +36,11 @@ profile:
       url: https://github.com/your-account
 ```
 
-`documentName` uses letters, numbers, underscores, and hyphens and begins with a letter or number. Do not include an extension or directory path. Links must use HTTP or HTTPS. Add only public contact details you want published; every field in this YAML is source content, not secret storage.
+Start `documentName` with a letter or digit. Use letters, digits, underscores, and hyphens for the rest. Supply the filename stem only. Profile links must use HTTP or HTTPS.
 
-### Sections and order
+### Section order and visibility
 
-Supported IDs are `experience`, `selected`, `other`, `expertise`, `certifications`, `principles`, and `education`. Labels are editable, IDs are stable. Reorder the list to reorder the homepage sections; the exported résumé retains conventional heading order.
+Change labels or reorder the entries in `sections` to update the homepage. Keep the IDs stable. The conventional résumé has its own heading order.
 
 ```yaml
 sections:
@@ -148,11 +51,11 @@ sections:
   - { id: education, label: Education }
 ```
 
-Omitting a section or setting `visible: false` removes it from the homepage. For experience, selected work, expertise, certifications, and education, it also removes that section from the résumé documents. Hiding a work category does not remove its individual showcase pages; set each entry's `visible: false` to remove its route.
+Omitting a section or setting `visible: false` hides it from the homepage. This also hides `experience`, `selected`, `expertise`, `certifications`, and `education` from the documents. An empty section is omitted automatically. For project routes, see [Hide a project](#hide-a-project).
 
 ### Employment and promotions
 
-Keep roles within an employer, newest first. Use `YYYY-MM` dates and `Present` for an ongoing role. Each role requires a title and start/end dates. Scope and highlights can be omitted for a minimal résumé. Highlights contain an ID, text, and an optional `skills` list.
+List roles within an employer, newest first. Each role needs a title and start and end dates. Use `YYYY-MM` and write `Present` for an ongoing role. Scope, highlights, and skills are optional.
 
 ```yaml
 experience:
@@ -172,16 +75,13 @@ experience:
         start: "2023-06"
         end: "2026-08"
         scope: Built production ingestion and transformation workflows.
-        highlights: []
 ```
 
-IDs must be unique across employers, achievements, work entries, and impact highlights. Keep them stable because export profiles and section links reference them. When removing or renaming an achievement, update every export profile that references it.
-
-Education entries may include `honors` (for example, `Magna cum laude`), displayed after the institution on the site and alongside the institution and year in résumé exports. They may also include `highlights`, a list of verified research, student leadership, competitive programming, or membership details. These appear beneath the degree on the site and as bullets in the résumé exports. Keep them distinct from employment achievements.
+IDs must be unique across employers, achievements, work entries, and legacy impact highlights. Keep them stable because section links and export profiles reference them. Update every affected profile when renaming or removing an achievement.
 
 ### Certifications
 
-Add credentials under `certifications` in `src/content/resume.yml`, most relevant first. Put `{ id: certifications, label: Certifications }` immediately after `expertise` in `sections`. The résumé, PDF, and Word exports place Certifications after Technical Skills. Empty or hidden certification sections are omitted everywhere.
+List the most relevant credentials first. For Certifications to follow Technical Skills on the homepage, put its section entry after `expertise`. The print view, PDF, and Word documents use that order automatically.
 
 ```yaml
 certifications:
@@ -192,26 +92,45 @@ certifications:
     credentialUrl: https://example.com/credentials/your-credential
 ```
 
-Only `name` and `issuer` are required. Dates use `YYYY-MM`; expiry cannot precede issue date. Omit unknown dates, expiry for credentials that do not expire, and links that cannot be verified. Credential links appear on the website and on credential names in the documents. The detail line shows any supplied dates and the issuer if it is not already in the name; long verification URLs are not printed. Dates are displayed as supplied; expired credentials are not automatically hidden. Keep a short list of credentials relevant to the target role rather than every course completion.
+Only `name` and `issuer` are required. Use `YYYY-MM` for dates. Expiry must be on or after the issue month. Leave out unknown dates, expiry for credentials without an end date, and links you cannot verify. Expired credentials stay visible until you remove them or hide the section.
 
-### Linking skills to evidence
+The site gives credentials their own verification links. In the documents, the name itself links to the credential and the detail line shows any supplied dates. The issuer is omitted from that line when the name already starts with it. Use `includeInDocuments: false` to keep a credential on the site while omitting it from the print view and downloads.
 
-The Technical Skills section reads `expertise[].tools`. Each skill with matching evidence becomes an underlined button. Selecting it opens one “Used in” panel with short excerpts and links. Select another skill to switch panels; select the active skill again, use Close, or press Escape to dismiss it. Close and Escape return keyboard focus to the selected skill.
+### Education
 
-- Tag an experience achievement using `skills: [Python, Airflow]`, as in the example above. Tag only tools you actually used for that achievement.
-- Projects use their existing `technologies` list; no second set of tags is required.
-- Matching ignores capitalization and surrounding whitespace. Use consistent names; aliases such as `Postgres` and `PostgreSQL` are not automatically merged.
-- Skills without evidence remain plain text. Hidden work and hidden categories contribute no evidence.
-- The source achievement or project must remain visible for its link to appear. An achievement link closes the panel, focuses and highlights the referenced bullet; projects link to their showcase or external destination, falling back to their homepage entry.
-- Without JavaScript, evidence remains available through expandable “Used in” lists. PDF and Word exports retain conventional skill lists.
+```yaml
+education:
+  - institution: Example University
+    qualification: BS in Computer Science
+    year: "2021"
+    honors: Magna cum laude
+    highlights:
+      - Led the student programming club.
+```
 
-IDs beginning with `skill-proof-` are reserved for these panels.
+Use `honors` for distinctions and `highlights` for verified research, leadership, competitions, or memberships. The site shows honors after the institution and details beneath the degree. The documents put honors alongside the institution and year, with highlights as bullets.
+
+### Link skills to evidence
+
+The Technical Skills section reads `expertise[].tools`. Add `skills` to an experience achievement or list `technologies` on a project to connect that work to a skill. Use the same name in each place. Matching ignores case and surrounding spaces, so aliases such as `Postgres` and `PostgreSQL` need a consistent spelling. Keep evidence visible in its homepage section and tag only tools you used.
+
+A skill with evidence opens a “Used in” panel. Choose another skill to switch panels. Select the active skill again, use Close, or press Escape to dismiss it. Close and Escape return focus to the skill. Achievement links close the panel and focus the matching bullet. Project links open the showcase or external site, or focus the project entry when it has no destination.
+
+Skills without evidence appear as plain text. Without JavaScript, the page offers expandable evidence lists. The PDF and Word files use conventional skill lists. IDs beginning with `skill-proof-` are reserved for evidence panels.
 
 ## Adding projects
 
-### A local showcase page
+Add projects to `work` in the [résumé YAML](../src/content/resume.yml). Entries within each category appear in YAML order. Use `placement: selected` for Selected Work or `placement: other` for More Projects.
 
-Append an entry to `work`. A local `slug` creates `/<slug>/` automatically during the build; no page template edit is required.
+| Goal | Field |
+| --- | --- |
+| Publish a showcase under the résumé site | Set `slug` and supply `details`. |
+| Link directly to an existing app | Set `destination`. |
+| List work without publishing a link | Leave both `slug` and `destination` out. |
+
+### Publish a showcase
+
+This entry creates `/resume/pipeline-inspector/` on the deployed site.
 
 ```yaml
 - id: pipeline-inspector
@@ -221,7 +140,6 @@ Append an entry to `work`. A local `slug` creates `/<slug>/` automatically durin
   type: Independent tool
   year: "2026"
   slug: pipeline-inspector
-  visible: true
   technologies: [TypeScript, SQL]
   source: https://github.com/your-account/pipeline-inspector
   demo: https://your-account.github.io/pipeline-inspector-app/
@@ -229,21 +147,17 @@ Append an entry to `work`. A local `slug` creates `/<slug>/` automatically durin
     problem: Describe the problem.
     contribution: Describe your specific contribution.
     tradeoff: Explain one consequential choice.
-    outcome: Describe the result without inventing claims.
+    outcome: Describe the result and how you measured it.
     screenshot:
       src: /images/pipeline-inspector.webp
       alt: Describe the important content of this screenshot.
 ```
 
-- Use `placement: selected` for professionally relevant work and `placement: other` for More Projects. The field controls categorization; it does not alter the entry's route.
-- Local showcases require all four detail paragraphs. Screenshots and pipelines are optional.
-- Put screenshots under `public/images/`; reference them using `/images/...`. Supply meaningful alt text. The image is displayed at its intrinsic aspect ratio; use a landscape image when possible.
-- Selected Work on the homepage displays `details.screenshot`, or `details.pipeline` when no screenshot is supplied. The separate project page displays both if both are configured. More Projects remains a compact list.
-- Adding an image requires placing its file in `public/images/` and editing its YAML path and alt text. Pipeline diagrams are generated entirely from YAML. No Astro, TypeScript, or CSS edits are needed for either.
-- Slugs start with a letter and contain lowercase letters, digits, and hyphens. Do not use an existing slug or infrastructure names such as `resume`, `downloads`, `images`, `404`, `assets`, or `robots`.
-- The sequence in YAML controls display order within each category.
+A local showcase needs all four detail paragraphs. Choose a unique slug that starts with a lowercase letter and contains only lowercase letters, digits, and hyphens. The schema reserves existing routes and asset names. Use `demo` to link to an app from the showcase and give the app its own path. [Project schema](../src/lib/content.ts)
 
-Optional pipeline illustration, nested under the entry's `details`:
+Place screenshots in [`public/images/`](../public/images/) and reference them as `/images/filename`. Supply meaningful alt text. Images keep their proportions, and a landscape image works well in the layout.
+
+You can add a diagram under the entry's `details`. The component takes exactly three stages, so keep the labels short. For a larger diagram, use an accessible image or update the schema and component together. [Pipeline component](../src/components/Pipeline.astro)
 
 ```yaml
 pipeline:
@@ -252,11 +166,11 @@ pipeline:
   caption: Explain how the stages relate and what you contributed.
 ```
 
-The reusable pipeline currently supports exactly three stages. Keep labels short. For a larger architecture, supply an accessible screenshot/diagram or extend the component and schema together.
+Selected Work shows the screenshot on the homepage if supplied and uses the pipeline when a screenshot is absent. The showcase displays both when supplied. More Projects remains a compact list.
 
-### A link to an independent application
+### Link to an independent app
 
-Use `destination` instead of `slug` when a separate repository or service owns the destination:
+Use `destination` for an app owned by a separate repository or service. Use at most one of `slug` and `destination` on each entry.
 
 ```yaml
 - id: quality-tool
@@ -269,19 +183,23 @@ Use `destination` instead of `slug` when a separate repository or service owns t
   destination: https://alwinpamintuan.github.io/quality-tool/
 ```
 
-Never specify both `slug` and `destination`. A local showcase may link to a separate application using `demo`, but its own slug must differ from the app's deployment path.
+### Hide a project
 
-### Hiding or removing work
+| Goal | What to change |
+| --- | --- |
+| Hide a category from the homepage | Set `visible: false` for that category in `sections`. Individual showcase URLs remain available. |
+| Hide one project and remove its showcase URL | Remove its ID from any export profiles that reference it, then set `visible: false` on its `work` entry. |
+| Remove a project permanently | Remove its export references and delete its `work` entry. Check other references before removing an image. |
 
-Set `visible: false` to remove the entry and any generated showcase page. Remove its ID from export profiles first if referenced. Delete the entry to remove it permanently. Remove unused images manually after checking other references.
-
-Work without a slug or destination is displayed as an unlinked summary, suitable for production work that cannot be shared publicly.
+Run `npm run build` after any of these changes to regenerate the site and downloads.
 
 ## Résumé exports
 
-The root page and `/resume/` print a conventional single-column résumé. PDF and DOCX generation uses the same validated content and document model. The public page links only to the default profile.
+The conventional document view is at `/resume/resume/` on the deployed site. The homepage and document view both support printing. The print view, PDF, and Word exporter use the same document model.
 
-Use `profile.document.title` and `profile.document.summary` to override the document title and summary. Set the document summary to `false` to omit it. Set `includeInDocuments: false` on a profile link or credential to keep it on the portfolio and omit it from the print view, PDF, and Word download.
+### Choose what goes in the documents
+
+Use `profile.document.title` and `profile.document.summary` to override the document title and summary. Set `summary: false` inside `profile.document` to omit it. Set `includeInDocuments: false` on a profile link or credential to keep it on the site while excluding it from the print view and downloads.
 
 ```yaml
 exports:
@@ -290,83 +208,111 @@ exports:
     - id: general
       label: Data Engineering
       highlightIds: [ingestion-ownership]
-      workIds: [reliable-ingestion]
+      workIds: []
     - id: platform
       label: Data Platform Engineering
-      highlightIds: [ingestion-ownership]
+      highlightIds: []
       workIds: []
 ```
 
-- `highlightIds` selects achievement bullets and their order within each role. Role titles, dates, and scopes remain present.
-- `workIds` selects and orders work included in the document. References must point to visible entries with `placement: selected`.
-- Other projects and working principles are omitted from documents.
-- The default profile creates `dist/downloads/<documentName>.pdf` and `.docx`.
-- Additional profiles create `<documentName>-<profileId>.pdf` and `.docx` in the same folder. They are not linked from the interface but **are public if deployed**. Do not put confidential information in them.
-- A4 is the default paper size. PDF margins are controlled by `@page` in the stylesheet; DOCX dimensions/margins are in `scripts/export.ts`.
-- The exporter starts and shuts down its own local server. No external PDF service is used.
+- `highlightIds` selects and orders achievement bullets within each role. Role titles, dates, and scopes remain.
+- `workIds` selects and orders document projects. Use IDs of visible entries with `placement: selected`. More Projects and working principles stay on the website.
+- The site links to the default profile. It generates `dist/downloads/<documentName>.pdf` and `.docx` for that profile.
+- Extra profiles use `<documentName>-<profileId>.pdf` and `.docx`. **Extra downloads are public when deployed**, even when the site does not link to them.
 
-Check each document after content changes: page breaks, contact details, text selection, and copy/paste order. For applications, use the employer's requested file format and verify any autofilled fields. Readable formatting does not guarantee compatibility with every recruitment system.
+### Generate and review downloads
 
-## TypeScript guide
+Use `npm run build` for a fresh site and all export profiles. Install Playwright Chromium first. The exporter runs a temporary local server, reads the built document view, and generates A4 PDFs and DOCX files. The stylesheet controls PDF margins and the export script controls Word page dimensions and margins. [Print styles](../src/styles/global.css) · [Exporter](../scripts/export.ts)
 
-`src/lib/content.ts` defines the Zod schema. `Resume`, `Work`, and `ExportProfile` are inferred from it with `z.infer`; there is no separate interface to keep synchronized with YAML validation.
+| Command | When to use it |
+| --- | --- |
+| `npm run build:site` | Build HTML and assets when downloads are unnecessary. |
+| `npm run export` | Regenerate all downloads from an existing, matching site build. |
+| `npm run export -- --profile=platform` | Regenerate one profile already present in the built site. Replace `platform` with its ID. |
+| `npm run export -- --dist-dir=work/fixture-site` | Export from an isolated build. Set `PORTFOLIO_CONTENT_FILE` to the YAML used for that build in the same shell. |
 
-Astro components declare `interface Props` to describe incoming data. `.ts` modules and build scripts use strict checking, including `noUncheckedIndexedAccess`, which requires handling potentially missing array elements.
-
-To add a content field:
-
-1. Add the field to the Zod schema; make it optional if old content should still work.
-2. Add an example to the YAML file.
-3. Render it in the relevant component. For document content, update `resumeBlocks` so the print view and Word exporter receive it together.
-4. Add a real CLI, rendered-page, or generated-document regression test only if breaking the field can cause a concrete production failure. No unit tests or mocks.
-5. Run `npm run build` and then `npm test`; update this field reference.
-
-Use `.astro` for markup/layout and `.ts` for shared logic. Avoid `any`; infer validated content types or define a small explicit type for an interface. TypeScript is pinned to the 6.0 series supported by the installed Astro checker.
-
-## Appearance
-
-The résumé and Projects hub share solid warm-paper and charcoal surfaces, self-hosted Inter for reading, IBM Plex Mono for metadata, and cobalt links and focus rings. The sticky header links the owner's name to the hub and navigates populated sections of the current page. Section dividers and aligned content columns support reading; contact tiles sit in the shared footer. See the [shared interface maintenance notes](../README.md#shared-personal-site) for files that must stay synchronized.
-
-The sun/moon control supports pointer, Space, and Enter activation. A manual choice persists under `personal-site:theme` across navigation and reloads; legacy `project-index:theme` preferences migrate on load. System-theme changes apply until a choice is saved. Storage restrictions still allow selection for the current page.
-
-Without JavaScript, CSS follows the system theme and the manual control stays hidden. Reduced motion disables physical feedback and page transitions. Screenshots retain their original colors. Document views and PDF/Word/print output remain conventional and white.
+After changing YAML, use a complete build so the HTML and documents use the same content. Open both formats and check page breaks, contact details, text selection, and copy and paste order. Use the file format the employer requests and verify any fields filled by an application form.
 
 ## Validation and verification
 
 ```sh
-npm run check
 npm run build
 npm test
 npm run audit
 ```
 
-Browser checks use port **4322** and start their own static test server, independently of Astro preview. Close another server using that port before running them. Tests check generated pages, links, anchors, accessibility, downloads, PDF text, Word text and credential links, mobile/tablet/desktop widths, printing, keyboard access, and menu usability when motion preferences change.
+Use `npm run check` for Astro, TypeScript, YAML, and screenshot validation alone. The complete build runs those checks before generating the site and exports. [Install Chromium and run the site](../README.md#build-and-test)
 
-`npm test` (also `npm run test:e2e`) builds sample YAML into `work/fixture-site` and a derived hidden-section/work variant into `work/visibility-site`. Both use the real exporter to generate PDF and DOCX files. Personal content and deployable `dist/` are unchanged. The build uses `PORTFOLIO_CONTENT_FILE` only in its child process; normal builds read `src/content/resume.yml`. Evidence tests cover panel switching, keyboard dismissal, mobile navigation, accessibility, and the fallback without JavaScript.
+| Check | What it verifies |
+| --- | --- |
+| `npm test` or `npm run test:e2e` | CLI validation, generated routes and assets, downloads, PDF and Word contents, PDF print behavior, keyboard access, themes, reflow, and accessibility. |
+| `npm run audit` | Lighthouse reports for the homepage and visible showcases, plus a 30 KiB gzip limit on client JavaScript. |
+| `npm run test:integration` | Navigation, downloads, and theme persistence across both production builds. |
 
-Failure screenshots and traces are written to `test-results/`. Lighthouse reports are written to `work/audits/`. Audit scores target at least 95 in each category; sample mode intentionally affects SEO through `noindex`. The audit excludes that expected SEO effect while sample mode is enabled. Audits are local checks, not a guarantee of every user's field performance.
+The test server needs port `4322`. Failure screenshots and traces go to `test-results/`. The suite builds sample and hidden-content variants in `work/fixture-site` and `work/visibility-site`, with their own PDF and Word exports. `PORTFOLIO_CONTENT_FILE` selects the fixture in child processes. The production build uses `src/content/resume.yml` by default.
 
-The automated Word check reads text and credential relationships from the downloaded DOCX; it does not render Microsoft Word's page layout. Open generated DOCX files in Word or LibreOffice to review pagination after content changes. PDF rendering and text checks are separate from Word layout verification.
+Lighthouse writes reports to `work/audits/` and checks for scores of at least 95. In sample mode, it allows the expected indexing failure in SEO. These local results describe the tested pages and conditions.
 
-Before publication:
+The automated DOCX checks inspect text and credential links. Open Word or LibreOffice to check pagination after an export change. PDF checks cover rendering and text separately. [Document tests](../tests/browser/documents.spec.ts)
 
-- Replace all fictional employers, roles, dates, achievements, metrics, education, and projects.
-- Replace the sample email and generic LinkedIn URL.
-- Remove or replace sample illustrations and their captions.
-- Verify titles/dates against your LinkedIn profile and application records.
-- Review both résumé formats and all showcase pages.
-- Set `sample: false` and rebuild; confirm the sitemap contains public pages.
-- Run the verification commands again.
+To run the integration suite, build both checkouts and follow the [cross-site instructions](../README.md#review-both-sites-locally). Both CI workflows build the triggering revision with the other repository's `main` and log both commit IDs.
+
+### Test policy
+
+Each test should name a concrete production failure it prevents. Use real YAML, builds, CLI subprocesses, browser interactions, and generated documents with independent expected results. The suite excludes unit tests, mocks, fabricated DOM content, cosmetic style assertions, and copy snapshots.
+
+Check theme changes and persistence through behavior, and keep accessibility, keyboard use, readable anchor targets, and reflow as gates. Third-party links are checked for their intended destinations. Their availability is outside CI. Screenshots are captured on failure.
+
+### Before publishing
+
+1. Replace any fictional facts, sample contact details, illustrations, and captions with verified content.
+2. Review the project pages, credentials, and both résumé formats.
+3. Set `sample: false` for publication, rebuild, and check that the sitemap lists the public pages.
+4. Run the relevant checks again, including the cross-site journey when changing shared behavior.
+
+## Schema reference
+
+| Field | Contents |
+| --- | --- |
+| `sample` | Required boolean for sample notices and indexing. |
+| `profile` | Required identity, summary, email, and document filename. Location, links, and document overrides are optional. |
+| `sections` | Required ordered list of section IDs and labels, with optional visibility. Valid IDs are `experience`, `selected`, `other`, `expertise`, `certifications`, `principles`, and `education`. |
+| `impact` | Legacy list of `id`, `value`, `label`, and `context`. Accepted for compatibility and omitted from the site. Put measurable results in experience highlights. |
+| `experience` | Employers, roles, dates, optional scope, and achievement bullets. |
+| `work` | Projects, placement, optional links, and showcase details. |
+| `expertise` | Skill groups with an `area` and a nonempty `tools` list. |
+| `certifications` | Credential names and issuers, with optional dates, a verification URL, and document visibility. |
+| `principles` | Working principles with a `title` and `description`. |
+| `education` | Institution, qualification, year, and optional honors and highlights. |
+| `exports` | Required default profile ID and nonempty profile list. |
+
+Optional collections default to empty lists. [Zod schema and document model](../src/lib/content.ts)
+
+### Add a content field
+
+1. Add the field to the Zod schema. Make it optional if older content should still work.
+2. Add a YAML example and update this reference.
+3. Update the relevant component. For a document field, update `resumeBlocks` so the print view and Word exporter receive it together.
+4. Add a functional regression check if the change can break a concrete production behavior. Run `npm run build` and `npm test`.
+
+`Resume`, `Work`, and `ExportProfile` are inferred with `z.infer`. Use Astro `Props` for component inputs and TypeScript modules for shared logic. Strict checking includes `noUncheckedIndexedAccess`, so handle missing array elements. The package and lockfile record the TypeScript line supported by the Astro checker. [Package configuration](../package.json)
+
+## Appearance
+
+The résumé and Projects hub share self-hosted Inter and IBM Plex Mono, solid paper and charcoal surfaces, and cobalt links and focus rings. Keep common files synchronized and keep page-specific screen styles and conventional document styles in their own place. [Shared files](../README.md#shared-personal-site) · [Résumé styles](../src/styles/global.css)
+
+- **Navigation.** The sticky header links the owner's name to the hub. The résumé adds links to populated sections and uses a native disclosure menu on compact screens. Anchor offsets and active-section tracking account for the header and short sections near the end. The shared footer contains contact links and Back to top.
+- **Theme.** The control works with a pointer, Space, or Enter. The `personal-site:theme` choice persists across both sites, including migration from `project-index:theme`. The page follows system changes until a choice is saved. Blocked storage keeps the current page's choice. Without JavaScript, the control is hidden, CSS follows the system theme, and native navigation remains available.
+- **Layout.** Screen titles use 36px, or 32px on mobile. Body text is 16px and metadata is at least 13px. Major sections have 24px top and 28px bottom padding. The desktop section label column is 160px wide with a 32px gap. Credential links align within each row.
+- **Motion and print.** Reduced motion removes physical feedback and page transitions. Screenshots keep their colors. The document view and both exports use a conventional white layout and their own typography.
 
 ## GitHub Pages deployment
 
-See the [repository README](../README.md#deployment) for deployment instructions. This project publishes at `https://alwinpamintuan.github.io/resume/`. Internal paths use `sitePath` from `src/lib/urls.ts`; the conventional document view is at `/resume/resume/`.
+Use the Pages source and workflow documented in the [README](../README.md#deployment). Internal paths use `sitePath` and the shared `/resume/` base. Generated files, reports, and caches in `dist/`, `work/`, `test-results/`, `node_modules/`, and `.astro/` stay out of version control. Use `npm ci` for repeatable installs and commit the lockfile with dependency updates. [URL helper](../src/lib/urls.ts)
 
-## Independent app repositories
+### Independent app repositories
 
-GitHub supports one user site per account and one Pages project site per repository. A repository named `quality-tool` can publish at `https://alwinpamintuan.github.io/quality-tool/` independently of this résumé repository.
-
-For an Astro app in that separate repository:
+A separate repository such as `quality-tool` can publish at `https://alwinpamintuan.github.io/quality-tool/`. Give it its own Pages setup and workflow. [Astro deployment guide](https://docs.astro.build/en/guides/deploy/github/)
 
 ```ts
 import type { AstroUserConfig } from 'astro';
@@ -379,50 +325,31 @@ export default {
 } satisfies AstroUserConfig;
 ```
 
-Configure that app's internal links, assets, and router for `/quality-tool/`; use `import.meta.env.BASE_URL` when constructing internal URLs. Give it its own workflow and Pages setup. The résumé templates use the shared `sitePath` helper for their configured project base. Update that helper and Astro config together when copying them into another repository.
+Make links, assets, and routing respect the app's base path. Use `import.meta.env.BASE_URL` where the app constructs internal URLs. If reusing the résumé's `sitePath` helper, update it and the Astro configuration together. Link the app from the résumé with `destination`. To have both a showcase and the app, use different paths, such as `/resume/quality-tool-overview/` and `/quality-tool/`.
 
-Add a `destination` entry here pointing to the deployed app. Do not create a local `quality-tool` showcase slug at the same path. If you want both a description page and app, use different paths, for example `/quality-tool-overview/` and `/quality-tool/`.
+Pages serves static assets. Use a separate service for APIs, databases, and server-side authentication. Keep private API keys out of source and static output.
 
-Browser-only tools can run on Pages. APIs, databases, secrets, and server-side authentication need a separate service. Never embed a private API key in the static build.
+### Custom domains
 
-## Custom domains
-
-1. Configure the domain in repository **Settings → Pages** and configure DNS using GitHub's current instructions.
-2. Update `site` in `astro.config.ts` to the final HTTPS origin.
-3. Update any hardcoded independent-app destinations and rebuild.
-4. Verify canonical links, the sitemap, downloads, and every app URL; enable HTTPS once available.
-
-Project sites may inherit the user site's domain. If an app has its own domain, configure it in that repository and adjust its origin/base as appropriate. Follow [GitHub's domain documentation](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages).
+1. Configure the domain in **Settings → Pages** and follow GitHub's DNS instructions. Project sites may inherit the user site's domain. [GitHub Pages domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages)
+2. Set the Astro `site` value to the final HTTPS origin and update affected app destinations. If the deployment moves to a different path, update the shared base as well.
+3. Rebuild and verify canonical links, the sitemap, downloads, and app URLs. Enable HTTPS when available.
 
 ## Troubleshooting
 
-| Symptom | Action |
+| Symptom | What to check |
 | --- | --- |
-| Content validation fails | Read the reported YAML field path; check indentation, required fields, IDs, dates, and profile references. |
-| Browser executable is missing | Run `npx playwright install chromium` using the same OS account that runs the build. |
-| Linux browser dependencies are missing | Run `npx playwright install --with-deps chromium`. |
-| Downloads are missing in development | Run a complete build and use `npm run preview`. |
-| Export cannot find `/resume/` | Run `npm run build:site` before exporting, or use `npm run build`. |
-| Screenshot validation fails | Confirm the file exists under `public/` and the YAML path begins with `/images/`. |
-| Work is not shown | Check its visibility, placement, and whether the corresponding section is enabled. |
-| Pages returns 404 | Check repository/account spelling, Pages source, Actions logs, and successful deployment. |
-| Independent app assets return 404 | Check its base path and asset/link construction in that app's repository. |
-| Search engines do not index the site | Replace sample content, set `sample: false`, rebuild, and inspect `robots.txt` and metadata. |
-| Browser tests cannot start | Free port 4322 and run a complete build first. |
-| Type checker rejects a TypeScript update | Restore the lockfile/pinned version; verify Astro checker compatibility before upgrading. |
+| Astro opens the wrong page | Open the printed server URL at `/resume/`. |
+| Content validation fails | Start at the YAML path in the error. Check required fields, IDs, dates, and export references. |
+| Chromium is missing | Run `npx playwright install chromium` as the account that runs the build. On Linux, add `--with-deps` if system libraries are missing. |
+| Downloads are missing in development | Run `npm run build` and then `npm run preview`. |
+| The exporter cannot find the document view | Run `npm run build`, or run `npm run build:site` before `npm run export`. Check that the build and YAML match. |
+| Screenshot validation fails | Check the file under `public/images/` and the `/images/` path in YAML. |
+| Work is missing | Check the entry's visibility and placement, and whether its homepage section is enabled. |
+| The browser or combined test server cannot start | Free port `4322` for the résumé suite or `4323` for cross-site testing. Check that the required builds exist. |
+| GitHub Pages returns 404 | Check the repository name, Pages source, workflow logs, and deployment status. |
+| An independent app's assets return 404 | Check the base path and asset URLs in the app's repository. |
+| The site is excluded from indexing | Check `sample`, rebuild if needed, and inspect `robots.txt` and page metadata. |
+| A TypeScript upgrade fails | Check the Astro checker's supported TypeScript version and restore a compatible lockfile. |
 
-## Maintenance
-
-Use `npm ci` for reproducible installation. Commit `package-lock.json` with dependency updates and rerun the verification commands. Generated browser and export tooling is needed only during development/CI.
-
-Review links, résumé facts, downloads, and dependencies periodically. Keep sensitive employment information out of YAML and screenshots. No analytics, cookies, tracking services, or backend are configured.
-
-Useful references: [Astro documentation](https://docs.astro.build/), [Astro GitHub Pages guide](https://docs.astro.build/en/guides/deploy/github/), [GitHub Pages documentation](https://docs.github.com/en/pages), and [Playwright documentation](https://playwright.dev/docs/intro).
-
-### Functional test boundaries
-
-Tests must protect a concrete production behavior using real builds/files/subprocesses. No unit tests, mocked browser APIs or network responses, cosmetic CSS measurements, fabricated DOM content, or copy snapshots. Tests assert the rendered theme changes and persists, rather than exact palette values. Accessibility, keyboard operation, readable anchor targets, and real-content reflow remain gates. Screenshots are recorded only on failure.
-
-Use `npm run test:integration` after building both repositories for the required cross-site journey. `HUB_DIR` selects the hub checkout (default `../alwinpamintuan.github.io`); `COMPANION_DIST` selects this résumé build (default `dist/`). Both CI workflows test the triggering revision against the companion `main` and log both SHAs. Merge the hub integration command first.
-
-For isolated artifact generation, `npm run export -- --dist-dir=work/fixture-site` selects the static build and its downloads/staging directories; the default remains `dist`. Set `PORTFOLIO_CONTENT_FILE` to the matching YAML input in the export process. All profiles are exported unless `--profile=...` is supplied.
+If Astro cannot write telemetry settings in a restricted local environment, set `$env:ASTRO_TELEMETRY_DISABLED = '1'` in PowerShell or `export ASTRO_TELEMETRY_DISABLED=1` in Bash or Zsh.
