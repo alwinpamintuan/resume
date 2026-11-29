@@ -8,5 +8,8 @@ const profile = content.exports.profiles.find((item) => item.id === content.expo
 ---
 <Layout content={content} title="Résumé" noindex document>
   <main id="main"><div class="document-controls" id="top"><a class="text-link" href={sitePath()}>← Back to résumé</a><div><a href={sitePath(`downloads/${content.profile.documentName}.pdf`)} download>PDF ↓</a><a href={sitePath(`downloads/${content.profile.documentName}.docx`)} download>Word ↓</a><button type="button" id="print-resume">Print</button></div></div><ResumeDocument content={content} profile={profile} /></main>
+  {content.exports.profiles.filter((item) => item.id !== profile.id).map((item) => (
+    <template data-export-profile={item.id}><ResumeDocument content={content} profile={item} /></template>
+  ))}
 </Layout>
 <script>document.querySelector('#print-resume')?.addEventListener('click', () => window.print());</script>

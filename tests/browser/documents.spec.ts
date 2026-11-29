@@ -5,6 +5,8 @@ import { serveDist } from '../../scripts/server.ts';
 import { readContent } from '../support/content.ts';
 
 const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
+const monthYear = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dateLabel = (value: string) => value === 'Present' ? value : monthYear.format(new Date(`${value}-01`));
 
 // Prevent recipients downloading incomplete/wrong profiles, stale facts, or hidden content.
 for (const scenario of [
@@ -15,9 +17,17 @@ for (const scenario of [
   const data = readContent(scenario.input);
   const server = await serveDist(0, scenario.directory);
   const enabled = (id: string) => data.sections.some((section) => section.id === id && section.visible !== false);
+  const documentTitle = data.profile.document?.title ?? data.profile.title;
+  const documentSummary = data.profile.document?.summary ?? data.profile.summary;
+  const selectedCertifications = enabled('certifications') ? data.certifications.filter((item) => item.includeInDocuments !== false) : [];
   try {
     await page.goto(server.url + '/');
     for (const section of data.sections) if (section.visible === false) await expect(page.locator(`#${section.id}`)).toHaveCount(0);
+    if (enabled('certifications')) {
+      for (const credential of data.certifications) {
+        await expect(page.locator('#certifications').getByRole('heading', { name: credential.name, exact: true })).toBeVisible();
+      }
+    }
     for (const work of data.work.filter((work) => work.visible === false)) {
       await expect(page.getByRole('main')).not.toContainText(work.title);
       if (work.slug) expect((await request.get(server.url + '/' + work.slug + '/')).status()).toBe(404);
@@ -32,7 +42,7 @@ for (const scenario of [
         enabled('experience') && data.experience.length ? 'Professional Experience' : '',
         enabled('selected') && profile.workIds.length ? 'Selected Work' : '',
         enabled('expertise') && data.expertise.length ? 'Technical Skills' : '',
-        enabled('certifications') && data.certifications.length ? 'Certifications' : '',
+        selectedCertifications.length ? 'Certifications' : '',
         enabled('education') && data.education.length ? 'Education' : '',
       ].filter(Boolean);
       for (const extension of ['pdf', 'docx']) {
@@ -52,8 +62,54 @@ for (const scenario of [
           try {
             const pdf = await task.promise;
             const pages: string[] = [];
-            for (let index = 1; index <= pdf.numPages; index++) pages.push((await (await pdf.getPage(index)).getTextContent()).items.map((item) => 'str' in item ? item.str : '').join(' '));
+            const linkTargets: string[] = [];
+            if (scenario.name === 'published' && profile.id === data.exports.default) {
+              expect(pdf.numPages).toBe(1);
+              const [, , width, height] = (await pdf.getPage(1)).view;
+              expect(width).toBeCloseTo(595, 0);
+              expect(height).toBeCloseTo(842, 0);
+            }
+            for (let index = 1; index <= pdf.numPages; index++) {
+              const pdfPage = await pdf.getPage(index);
+              pages.push((await pdfPage.getTextContent()).items.map((item) => 'str' in item ? item.str : '').join(' '));
+              for (const annotation of await pdfPage.getAnnotations()) {
+                if (annotation.subtype === 'Link' && annotation.url) linkTargets.push(annotation.url);
+              }
+            }
             text = normalize(pages.join(' '));
+            expect(linkTargets).toContain(`mailto:${data.profile.email}`);
+            const profileLinks: string[] = [];
+            for (const link of data.profile.links) {
+              const destination = new URL(link.url);
+              if (link.includeInDocuments === false) {
+                expect(linkTargets).not.toContain(destination.href);
+              } else {
+                expect(linkTargets).toContain(destination.href);
+                profileLinks.push(`${destination.host.replace(/^www\./, '')}${destination.pathname}`.replace(/\/$/, '') + destination.search + destination.hash);
+              }
+            }
+            for (const credential of data.certifications) {
+              if (!credential.credentialUrl) continue;
+              const destination = new URL(credential.credentialUrl).href;
+              if (selectedCertifications.includes(credential)) expect(linkTargets).toContain(destination);
+              else expect(linkTargets).not.toContain(destination);
+            }
+            const orderedText = [
+              data.profile.name,
+              documentTitle,
+              data.profile.email,
+              ...profileLinks,
+              ...(enabled('experience') && data.experience.length ? ['Professional Experience', ...data.experience.flatMap((job) => [
+                job.company,
+                ...job.roles.map((role) => `${role.title} ${dateLabel(role.start)} - ${dateLabel(role.end)}`),
+              ])] : []),
+            ];
+            let cursor = 0;
+            for (const item of orderedText) {
+              const next = text.indexOf(normalize(item), cursor);
+              expect(next, `Missing or out of reading order in ${filename}.pdf: ${item}`).toBeGreaterThanOrEqual(cursor);
+              cursor = next + normalize(item).length;
+            }
           } finally { await task.destroy(); }
         } else {
           const zip = await JSZip.loadAsync(bytes);
@@ -62,13 +118,22 @@ for (const scenario of [
             const document = new DOMParser().parseFromString(xml, 'application/xml');
             return [...document.getElementsByTagNameNS('*', 'p')].map((paragraph) => [...paragraph.getElementsByTagNameNS('*', 't')].map((run) => run.textContent).join('')).join(' ');
           }, xml));
-          if (enabled('certifications')) {
-            const relationships = await zip.file('word/_rels/document.xml.rels')!.async('text');
-            for (const credential of data.certifications) if (credential.credentialUrl) expect(relationships).toContain(credential.credentialUrl.replaceAll('&', '&amp;'));
+          const relationships = await zip.file('word/_rels/document.xml.rels')!.async('text');
+          for (const credential of data.certifications) {
+            if (!credential.credentialUrl) continue;
+            const destination = credential.credentialUrl.replaceAll('&', '&amp;');
+            if (selectedCertifications.includes(credential)) expect(relationships).toContain(destination);
+            else expect(relationships).not.toContain(destination);
+          }
+          for (const link of data.profile.links) {
+            if (link.includeInDocuments === false) expect(text).not.toContain(link.url);
+            else expect(text).toContain(link.url);
           }
         }
-        expect(text).toContain(normalize(data.profile.name));
-        expect(text).toContain(normalize(data.profile.summary));
+        expect(text).toContain(normalize(`${data.profile.name} ${documentTitle} ${data.profile.email}`));
+        if (documentSummary) expect(text).toContain(normalize(documentSummary));
+        else expect(text).not.toContain(normalize(data.profile.summary));
+        if (!selectedCertifications.length) expect(text).not.toContain('Certifications');
         expect(text.includes('SAMPLE RESUME')).toBe(data.sample);
         for (const heading of headings) expect(text).toContain(heading);
         for (let index = 1; index < headings.length; index++) expect(text.indexOf(headings[index - 1]!)).toBeLessThan(text.indexOf(headings[index]!));
@@ -88,7 +153,7 @@ for (const scenario of [
           else expect(text).not.toContain(normalize(work.title));
         }
         for (const credential of data.certifications) {
-          if (enabled('certifications')) {
+          if (selectedCertifications.includes(credential)) {
             expect(text).toContain(normalize(credential.name));
             expect(text).toContain(normalize(credential.issuer));
           } else expect(text).not.toContain(normalize(credential.name));

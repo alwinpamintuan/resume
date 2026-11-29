@@ -1,19 +1,58 @@
 ---
-import { resumeBlocks, type Resume, type ExportProfile } from '../lib/content';
+import { resumeBlocks, resumeDocumentIdentity, type Resume, type ExportProfile } from '../lib/content';
 interface Props { content: Resume; profile: ExportProfile }
 const { content, profile } = Astro.props;
 const blocks = resumeBlocks(content, profile);
+const identity = resumeDocumentIdentity(content.profile);
+function contactLinkText(url: string): string {
+  const { host, pathname, search, hash } = new URL(url);
+  return `${host.replace(/^www\./, '')}${pathname.replace(/\/$/, '')}${search}${hash}`;
+}
 ---
-<article class="resume-document">
-  {content.sample && <p class="document-sample">SAMPLE RESUME - Fictional career details and results. Not for job applications.</p>}
-  <h1>{content.profile.name}</h1>
-  <p class="document-title">{content.profile.title}</p>
-  <p class="document-contact">{content.profile.email}{content.profile.location && ` | ${content.profile.location}`}</p>
-  {content.profile.links.length > 0 && <p class="document-contact">{content.profile.links.map((link, i) => <>{i > 0 && ' | '}<a href={link.url}>{link.url}</a></>)}</p>}
-  <p class="document-summary">{content.profile.summary}</p>
-  {blocks.map((block) => <section class="document-section"><h2>{block.heading}</h2>
-    {block.paragraphs.map((paragraph) => paragraph.bullet
-      ? <p class="document-bullet"><span aria-hidden="true">• </span>{paragraph.text}</p>
-      : <p class:list={[paragraph.strong && 'document-strong']}>{paragraph.href ? <a href={paragraph.href}>{paragraph.text}</a> : paragraph.text}</p>)}
-  </section>)}
+<article class="resume-document" data-document-profile={profile.id}>
+  <header class="document-identity">
+    {content.sample && <p class="document-sample">SAMPLE RESUME - Fictional career details and results. Not for job applications.</p>}
+    <h1>{content.profile.name}</h1>
+    <p class="document-title">{identity.title}</p>
+    <p class="document-contact">
+      <a href={`mailto:${content.profile.email}`}>{content.profile.email}</a>
+      {content.profile.location && <span>{content.profile.location}</span>}
+      {identity.links.map((link) => <a href={link.url}>{contactLinkText(link.url)}</a>)}
+    </p>
+  </header>
+  {identity.summary && <p class="document-summary">{identity.summary}</p>}
+  {blocks.map((block) => (
+    <section class="document-section">
+      <h2>{block.heading}</h2>
+      {block.employers ? block.employers.map((employer) => (
+        <div class="document-employer">
+          <h3>{employer.name}</h3>
+          {employer.roles.map((role) => (
+            <div class="document-role-entry">
+              <p class="document-role">
+                <span class="document-role-title">{role.title}</span>{' '}
+                <span class="document-role-dates">{role.dates}</span>
+              </p>
+              {role.paragraphs.map((paragraph) => (
+                <p class:list={[paragraph.bullet && 'document-bullet']}>
+                  {paragraph.bullet && <span aria-hidden="true">• </span>}{paragraph.text}
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+      )) : block.paragraphs.map((paragraph) => paragraph.skill ? (
+        <p><strong>{paragraph.skill.label}:</strong>{' '}{paragraph.skill.tools}</p>
+      ) : (
+        <p class:list={[
+          paragraph.strong && 'document-strong',
+          paragraph.bullet && 'document-bullet',
+          paragraph.credentialDetail && 'document-credential-detail',
+        ]}>
+          {paragraph.bullet && <span aria-hidden="true">• </span>}
+          {paragraph.href ? <a href={paragraph.href}>{paragraph.text}</a> : paragraph.text}
+        </p>
+      ))}
+    </section>
+  ))}
 </article>

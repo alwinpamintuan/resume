@@ -105,7 +105,7 @@ Edit `src/content/resume.yml`. Use spaces for indentation, quote dates and numer
 | Field | Contents |
 | --- | --- |
 | `sample` | Required boolean; controls sample notices and indexing. |
-| `profile` | Required name, title, summary, email, document filename, and optional location/links. |
+| `profile` | Required name, title, summary, email, document filename, and optional location, links, and document overrides. |
 | `sections` | Required ordered list of section IDs, labels, and optional visibility. |
 | `impact` | Optional legacy results: `id`, `value`, `label`, `context`. Accepted for compatibility; not displayed. Put relevant results in experience highlights. |
 | `experience` | Optional employers, nested roles, scope, and achievement bullets. |
@@ -177,7 +177,7 @@ experience:
 
 IDs must be unique across employers, achievements, work entries, and impact highlights. Keep them stable because export profiles and section links reference them. When removing or renaming an achievement, update every export profile that references it.
 
-Education entries may include `honors` (for example, `Magna cum laude`), displayed on a separate line after the institution on the site and in résumé exports. They may also include `highlights`, a list of verified research, student leadership, competitive programming, or membership details. These appear beneath the degree on the site and as bullets in the résumé exports. Keep them distinct from employment achievements.
+Education entries may include `honors` (for example, `Magna cum laude`), displayed after the institution on the site and alongside the institution and year in résumé exports. They may also include `highlights`, a list of verified research, student leadership, competitive programming, or membership details. These appear beneath the degree on the site and as bullets in the résumé exports. Keep them distinct from employment achievements.
 
 ### Certifications
 
@@ -192,7 +192,7 @@ certifications:
     credentialUrl: https://example.com/credentials/your-credential
 ```
 
-Only `name` and `issuer` are required. Dates use `YYYY-MM`; expiry cannot precede issue date. Omit unknown dates, expiry for credentials that do not expire, and links that cannot be verified. Credential links appear on the website and on credential names in the documents. Each exported credential uses a bold name followed by a separate issuer/date line; long verification URLs are not printed. Dates are displayed as supplied; expired credentials are not automatically hidden. Keep a short list of credentials relevant to the target role rather than every course completion.
+Only `name` and `issuer` are required. Dates use `YYYY-MM`; expiry cannot precede issue date. Omit unknown dates, expiry for credentials that do not expire, and links that cannot be verified. Credential links appear on the website and on credential names in the documents. The detail line shows any supplied dates and the issuer if it is not already in the name; long verification URLs are not printed. Dates are displayed as supplied; expired credentials are not automatically hidden. Keep a short list of credentials relevant to the target role rather than every course completion.
 
 ### Linking skills to evidence
 
@@ -280,6 +280,8 @@ Work without a slug or destination is displayed as an unlinked summary, suitable
 ## Résumé exports
 
 The root page and `/resume/` print a conventional single-column résumé. PDF and DOCX generation uses the same validated content and document model. The public page links only to the default profile.
+
+Use `profile.document.title` and `profile.document.summary` to override the document title and summary. Set the document summary to `false` to omit it. Set `includeInDocuments: false` on a profile link or credential to keep it on the portfolio and omit it from the print view, PDF, and Word download.
 
 ```yaml
 exports:

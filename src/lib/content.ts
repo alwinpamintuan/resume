@@ -14,7 +14,8 @@ const asset = text.refine((value) => /^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(value) &&
 export const contentSchema = z.object({
   sample: z.boolean(),
   profile: z.object({ name: text, title: text, summary: text, location: text.optional(), email: z.email(),
-    links: z.array(z.object({ label: text, url: webUrl })).default([]),
+    document: z.object({ title: text.optional(), summary: z.union([text, z.literal(false)]).optional() }).optional(),
+    links: z.array(z.object({ label: text, url: webUrl, includeInDocuments: z.boolean().optional() })).default([]),
     documentName: text.regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, 'Use letters, numbers, underscores, and hyphens without an extension') }),
   sections: z.array(z.object({ id: z.enum(sections), label: text, visible: z.boolean().default(true) })),
   impact: z.array(z.object({ id, value: text, label: text, context: text })).default([]),
@@ -32,7 +33,7 @@ export const contentSchema = z.object({
   })).default([]),
   expertise: z.array(z.object({ area: text, tools: z.array(text).min(1) })).default([]),
   certifications: z.array(z.object({ name: text, issuer: text, issued: date.optional(),
-    expires: date.optional(), credentialUrl: webUrl.optional() })).default([]),
+    expires: date.optional(), credentialUrl: webUrl.optional(), includeInDocuments: z.boolean().optional() })).default([]),
   principles: z.array(z.object({ title: text, description: text })).default([]),
   education: z.array(z.object({ institution: text, qualification: text, year: text, honors: text.optional(), highlights: z.array(text).default([]) })).default([]),
   exports: z.object({ default: id, profiles: z.array(z.object({ id, label: text,
@@ -142,32 +143,77 @@ export function skillEvidence(data: Resume): Map<string, SkillEvidence[]> {
   return result;
 }
 
+interface ResumeParagraph {
+  text: string;
+  bullet?: boolean;
+  strong?: boolean;
+  href?: string;
+  skill?: { label: string; tools: string };
+  credentialDetail?: boolean;
+}
+
+interface ResumeEmployer {
+  name: string;
+  roles: { title: string; dates: string; paragraphs: ResumeParagraph[] }[];
+}
+
+export function resumeDocumentIdentity(profile: Resume['profile']) {
+  return {
+    title: profile.document?.title ?? profile.title,
+    summary: profile.document?.summary ?? profile.summary,
+    links: profile.links.filter((link) => link.includeInDocuments !== false)
+  };
+}
+
 /** A conventional document model shared by the print view and Word exporter. */
-export function resumeBlocks(data: Resume, profile: ExportProfile): { heading: string; paragraphs: { text: string; bullet?: boolean; strong?: boolean; href?: string }[] }[] {
+export function resumeBlocks(data: Resume, profile: ExportProfile): { heading: string; paragraphs: ResumeParagraph[]; employers?: ResumeEmployer[] }[] {
   const enabled = (id: SectionId) => data.sections.some((section) => section.id === id && section.visible);
   const blocks: ReturnType<typeof resumeBlocks> = [];
-  if (enabled('experience') && data.experience.length) blocks.push({ heading: 'Professional Experience', paragraphs: data.experience.flatMap((job) => [
-    { text: job.company, strong: true },
-    ...job.roles.flatMap((role) => [
-      { text: `${role.title} | ${displayDate(role.start)} - ${displayDate(role.end)}`, strong: true },
-      ...(role.scope ? [{ text: role.scope }] : []),
-      ...profile.highlightIds.flatMap((ref) => role.highlights.filter((item) => item.id === ref).map((item) => ({ text: item.text, bullet: true })))
-    ])
-  ]) });
+  if (enabled('experience') && data.experience.length) {
+    const employers: ResumeEmployer[] = data.experience.map((job) => ({
+      name: job.company,
+      roles: job.roles.map((role) => ({
+        title: role.title,
+        dates: `${displayDate(role.start)} - ${displayDate(role.end)}`,
+        paragraphs: [
+          ...(role.scope ? [{ text: role.scope }] : []),
+          ...profile.highlightIds.flatMap((ref) => role.highlights.filter((item) => item.id === ref).map((item) => ({ text: item.text, bullet: true })))
+        ]
+      }))
+    }));
+    blocks.push({
+      heading: 'Professional Experience',
+      employers,
+      paragraphs: employers.flatMap((employer) => [
+        { text: employer.name, strong: true },
+        ...employer.roles.flatMap((role) => [{ text: `${role.title} | ${role.dates}`, strong: true }, ...role.paragraphs])
+      ])
+    });
+  }
   const works = profile.workIds.flatMap((ref) => data.work.filter((item) => item.id === ref));
   if (enabled('selected') && works.length) blocks.push({ heading: 'Selected Work', paragraphs: works.flatMap((work) => [
     { text: work.title, strong: true }, { text: work.summary },
     ...(work.technologies.length ? [{ text: `Technologies: ${work.technologies.join(', ')}` }] : [])
   ]) });
-  if (enabled('expertise') && data.expertise.length) blocks.push({ heading: 'Technical Skills', paragraphs: data.expertise.map((item) => ({ text: `${item.area}: ${item.tools.join(', ')}` })) });
-  if (enabled('certifications') && data.certifications.length) blocks.push({ heading: 'Certifications', paragraphs: data.certifications.flatMap((item) => [
-    { text: item.name, strong: true, ...(item.credentialUrl ? { href: item.credentialUrl } : {}) },
-    { text: `${item.issuer}${item.issued ? ` - Issued ${displayDate(item.issued)}` : ''}${item.expires ? ` - Expires ${displayDate(item.expires)}` : ''}` }
-  ]) });
+  if (enabled('expertise') && data.expertise.length) blocks.push({ heading: 'Technical Skills', paragraphs: data.expertise.map((item) => {
+    const tools = item.tools.join(', ');
+    return { text: `${item.area}: ${tools}`, skill: { label: item.area, tools } };
+  }) });
+  const certifications = data.certifications.filter((item) => item.includeInDocuments !== false);
+  if (enabled('certifications') && certifications.length) blocks.push({ heading: 'Certifications', paragraphs: certifications.flatMap((item) => {
+    const detail = [
+      !item.name.startsWith(`${item.issuer} `) && item.issuer,
+      item.issued && `Issued ${displayDate(item.issued)}`,
+      item.expires && `Expires ${displayDate(item.expires)}`
+    ].filter(Boolean).join(' - ');
+    return [
+      { text: item.name, strong: true, ...(item.credentialUrl ? { href: item.credentialUrl } : {}) },
+      ...(detail ? [{ text: detail, credentialDetail: true }] : [])
+    ];
+  }) });
   if (enabled('education') && data.education.length) blocks.push({ heading: 'Education', paragraphs: data.education.flatMap((item) => [
     { text: item.qualification, strong: true },
-    { text: `${item.institution} | ${item.year}` },
-    ...(item.honors ? [{ text: item.honors }] : []),
+    { text: `${item.institution}, ${item.year}${item.honors ? ` (${item.honors})` : ''}` },
     ...item.highlights.map((highlight) => ({ text: highlight, bullet: true }))
   ]) });
   return blocks;
